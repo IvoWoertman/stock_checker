@@ -19,6 +19,7 @@ service.py            Business logic and atomic writes
 catalog.py            Name normalization + auto-categorization
 static/               Phone-first HTML/JS/CSS frontend (incl. barcode scanner)
 tests/                Unit and integration tests
+analytics/            Databricks bundle: medallion pipeline (Lakebase to Delta)
 .github/workflows     CI (lint + test on push/PR)
 .env.example          Local-dev environment variables (not committed)
 ```
@@ -62,10 +63,11 @@ python app.py          # http://localhost:8080
 Local development uses `DATABASE_URL`; in the Databricks App runtime, the
 `PG*` environment variables are injected automatically.
 
-## Analytics (later)
+## Analytics
 
-Register the Lakebase database in Unity Catalog to query it with Databricks SQL
-alongside the lakehouse, or stream its changes into Delta via change-data-capture.
+[analytics/](analytics/README.md) holds an optional daily pipeline that copies the
+app's data into bronze, silver and gold Delta tables for stock, usage and waste
+reporting.
 
 ## Security notes
 

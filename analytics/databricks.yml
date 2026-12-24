@@ -1,0 +1,69 @@
+# Medallion pipeline: Lakebase (Postgres) -> bronze -> silver -> gold Delta tables.
+# See README.md for how to deploy it.
+bundle:
+  name: stock-analytics
+
+variables:
+  lakebase_branch:
+    description: Lakebase branch the app uses, as projects/<project>/branches/<branch>
+  catalog:
+    description: Unity Catalog catalog that receives the Delta tables
+    default: workspace
+  source_catalog:
+    description: Name under which the Lakebase database is registered in Unity Catalog
+    default: stock_lakebase
+
+targets:
+  prod:
+    default: true
+
+resources:
+  postgres_catalogs:
+    source:
+      catalog_id: ${var.source_catalog}
+      branch: ${var.lakebase_branch}
+      postgres_database: databricks_postgres
+
+  schemas:
+    bronze:
+      catalog_name: ${var.catalog}
+      name: stock_bronze
+      comment: Unmodified copies of the app's Postgres tables
+    silver:
+      catalog_name: ${var.catalog}
+      name: stock_silver
+      comment: Cleaned and validated stock data
+    gold:
+      catalog_name: ${var.catalog}
+      name: stock_gold
+      comment: Reporting tables for stock, usage and waste
+
+  pipelines:
+    medallion:
+      name: stock-medallion
+      catalog: ${var.catalog}
+      schema: ${resources.schemas.bronze.name}
+      serverless: true
+      continuous: false
+      parameters:
+        source_schema: ${var.source_catalog}.stock
+      libraries:
+        - file:
+            path: pipeline/bronze.sql
+        - file:
+            path: pipeline/silver.sql
+        - file:
+            path: pipeline/gold.sql
+
+  jobs:
+    refresh:
+      name: stock-medallion-refresh
+      schedule:
+        quartz_cron_expression: "0 0 4 * * ?"
+        timezone_id: Europe/Amsterdam
+        pause_status: PAUSED
+      performance_target: STANDARD
+      tasks:
+        - task_key: refresh
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.medallion.id}
